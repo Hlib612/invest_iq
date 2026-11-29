@@ -1,12 +1,24 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useAppSelector } from '@/app/hooks'
 import { BalanceBar } from '@/components/BalanceBar'
+import { selectTransactions } from '@/features/transactions/selectors'
 import { useLoadTransactions } from '@/hooks/useLoadTransactions'
-import {
-  reportTransactions,
-  type TransactionKind,
-} from '../features/transactions/reportTransactions'
+import type { TransactionType } from '@/types'
 import './ReportsPage.css'
+
+const CATEGORY_LABELS: Record<string, string> = {
+  food: 'Продукти',
+  transport: 'Транспорт',
+  entertainment: 'Розваги',
+  health: "Здоров'я",
+  clothes: 'Одяг',
+  utilities: 'Комунальні',
+  sport: 'Спорт',
+  cafe: 'Кафе',
+  salary: 'ЗП',
+  'extra-income': 'Дод. прибуток',
+}
 
 const monthFormatter = new Intl.DateTimeFormat('uk-UA', { month: 'long' })
 const amountFormatter = new Intl.NumberFormat('en-US', {
@@ -18,40 +30,49 @@ function formatAmount(amount: number) {
   return amountFormatter.format(amount).replaceAll(',', '\u00a0')
 }
 
+function roundMoney(value: number) {
+  return Math.round(value * 100) / 100
+}
+
+function getCurrentMonthStart() {
+  const now = new Date()
+  return new Date(now.getFullYear(), now.getMonth(), 1)
+}
+
 function ReportsPage() {
   useLoadTransactions()
-  const [period, setPeriod] = useState(() => new Date(2019, 10, 1))
-  const [kind, setKind] = useState<TransactionKind>('expense')
+  const transactions = useAppSelector(selectTransactions)
+  // За замовчуванням — поточний місяць
+  const [period, setPeriod] = useState(getCurrentMonthStart)
+  const [kind, setKind] = useState<TransactionType>('expense')
   const year = period.getFullYear()
   const month = period.getMonth()
-  const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`
 
-  const periodTransactions = useMemo(
-    () => reportTransactions.filter((transaction) => transaction.date.startsWith(monthKey)),
-    [monthKey],
-  )
+  // Рахуємо щоразу з актуальних транзакцій зі стору, без мемоїзації
+  const periodTransactions = transactions.filter((transaction) => {
+    const date = new Date(transaction.date)
+    return date.getFullYear() === year && date.getMonth() === month
+  })
 
-  const expenses = periodTransactions
-    .filter((transaction) => transaction.kind === 'expense')
-    .reduce((total, transaction) => total + transaction.amount, 0)
-  const income = periodTransactions
-    .filter((transaction) => transaction.kind === 'income')
-    .reduce((total, transaction) => total + transaction.amount, 0)
+  let expenses = 0
+  let income = 0
+  const totals = new Map<string, number>()
 
-  const categoryTotals = useMemo(() => {
-    const totals = new Map<string, number>()
+  for (const transaction of periodTransactions) {
+    if (transaction.type === 'expense') expenses += transaction.amount
+    else income += transaction.amount
 
-    for (const transaction of periodTransactions) {
-      if (transaction.kind === kind) {
-        totals.set(
-          transaction.category,
-          (totals.get(transaction.category) ?? 0) + transaction.amount,
-        )
-      }
+    if (transaction.type === kind) {
+      const category = CATEGORY_LABELS[transaction.categoryId] ?? transaction.categoryId
+      totals.set(category, (totals.get(category) ?? 0) + transaction.amount)
     }
+  }
 
-    return [...totals.entries()].sort((first, second) => second[1] - first[1])
-  }, [kind, periodTransactions])
+  expenses = roundMoney(expenses)
+  income = roundMoney(income)
+  const categoryTotals = [...totals.entries()]
+    .map(([category, total]) => [category, roundMoney(total)] as const)
+    .sort((first, second) => second[1] - first[1])
 
   const maxCategoryTotal = Math.max(...categoryTotals.map(([, total]) => total), 0)
   const monthName = monthFormatter.format(period).toLocaleUpperCase('uk-UA')

@@ -51,13 +51,13 @@ export function BalanceBar({ onConfirm, showReportsLink = true }: Props) {
           {formatMoney(balance)} UAH
         </div>
         <button
-          type="button"
-          onClick={handleConfirm}
-          className={`${pill} border-[#f5f6fb] bg-[#f5f6fb] text-xs font-bold uppercase tracking-wide text-ink/60 transition-colors hover:border-[#ff751d] hover:bg-[#ff751d] hover:text-white`}
-          aria-label="Підтвердити поточний баланс"
-        >
-          Підтвердити
-        </button>
+        type="button"
+        onClick={handleConfirm}
+        className={`${pill} hidden border-[#f5f6fb] bg-[#f5f6fb] text-xs font-bold uppercase tracking-wide text-ink/60 transition-colors hover:border-[#ff751d] hover:bg-[#ff751d] hover:text-white`}
+        aria-label="Підтвердити поточний баланс"
+      >
+        Підтвердити
+      </button>
 
         {showBalanceTooltip && (
           <div
